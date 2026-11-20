@@ -1,30 +1,184 @@
 ﻿<UserControl x:Class="FokusApp.Views.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel>
-            <TextBlock Text="Pengaturan" FontSize="28" FontWeight="Bold"
-                       Foreground="{StaticResource TextBrush}" Margin="0,0,0,10"/>
 
+            <TextBlock Text="Pengaturan"
+                       FontSize="28"
+                       FontWeight="Bold"
+                       Foreground="{DynamicResource TextBrush}"
+                       Margin="0,0,0,10"/>
+
+            <!-- Pengaturan Tema -->
             <ContentControl Style="{StaticResource NeuCard}">
                 <StackPanel>
-                    <TextBlock Text="Database" FontSize="18" FontWeight="SemiBold"
-                               Foreground="{StaticResource TextBrush}"/>
-                    <TextBlock x:Name="DbText" Foreground="{StaticResource MutedBrush}"
-                               Margin="0,8,0,0" TextWrapping="Wrap"/>
+                    <TextBlock Text="Tampilan Aplikasi"
+                               FontSize="18"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextBrush}"/>
+
+                    <TextBlock Text="Pilih tema tampilan aplikasi"
+                               Foreground="{DynamicResource MutedBrush}"
+                               Margin="0,8,0,12"/>
+
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="Light Mode"
+                                Style="{StaticResource NeuButton}"
+                                Width="130"
+                                Height="45"
+                                Margin="0,0,10,0"
+                                Click="LightMode_Click"/>
+
+                        <Button Content="Dark Mode"
+                                Style="{StaticResource NeuButton}"
+                                Width="130"
+                                Height="45"
+                                Click="DarkMode_Click"/>
+                    </StackPanel>
+
+                    <TextBlock x:Name="ThemeStatus"
+                               Text="Tema aktif: Light Mode"
+                               Foreground="{DynamicResource MutedBrush}"
+                               Margin="0,12,0,0"/>
                 </StackPanel>
             </ContentControl>
 
+            <!-- CRUD Pengaturan -->
             <ContentControl Style="{StaticResource NeuCard}">
                 <StackPanel>
-                    <TextBlock Text="Tentang aplikasi" FontSize="18" FontWeight="SemiBold"
-                               Foreground="{StaticResource TextBrush}"/>
+                    <TextBlock Text="Manajemen Pengaturan"
+                               FontSize="18"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextBrush}"/>
+
+                    <TextBlock Text="Tambah, lihat, ubah, dan hapus data pengaturan aplikasi."
+                               Foreground="{DynamicResource MutedBrush}"
+                               Margin="0,8,0,15"
+                               TextWrapping="Wrap"/>
+
+                    <TextBlock Text="Nama Pengaturan"
+                               Foreground="{DynamicResource TextBrush}"
+                               Margin="0,0,0,5"/>
+
+                    <TextBox x:Name="SettingNameBox"
+                             Height="38"
+                             Padding="10,7"
+                             Margin="0,0,0,12"/>
+
+                    <TextBlock Text="Nilai Pengaturan"
+                               Foreground="{DynamicResource TextBrush}"
+                               Margin="0,0,0,5"/>
+
+                    <TextBox x:Name="SettingValueBox"
+                             Height="38"
+                             Padding="10,7"
+                             Margin="0,0,0,15"/>
+
+                    <WrapPanel>
+                        <Button Content="Tambah"
+                                Style="{StaticResource NeuButton}"
+                                Width="100"
+                                Height="40"
+                                Margin="0,0,8,8"
+                                Click="AddSetting_Click"/>
+
+                        <Button Content="Ubah"
+                                Style="{StaticResource NeuButton}"
+                                Width="100"
+                                Height="40"
+                                Margin="0,0,8,8"
+                                Click="UpdateSetting_Click"/>
+
+                        <Button Content="Hapus"
+                                Style="{StaticResource NeuButton}"
+                                Width="100"
+                                Height="40"
+                                Margin="0,0,8,8"
+                                Click="DeleteSetting_Click"/>
+
+                        <Button Content="Bersihkan"
+                                Style="{StaticResource NeuButton}"
+                                Width="100"
+                                Height="40"
+                                Margin="0,0,8,8"
+                                Click="ClearSetting_Click"/>
+                    </WrapPanel>
+
+                    <TextBlock Text="Daftar Pengaturan"
+                               FontSize="16"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextBrush}"
+                               Margin="0,15,0,10"/>
+
+                    <DataGrid x:Name="SettingsGrid"
+                              AutoGenerateColumns="False"
+                              IsReadOnly="True"
+                              CanUserAddRows="False"
+                              SelectionMode="Single"
+                              Height="220"
+                              SelectionChanged="SettingsGrid_SelectionChanged">
+
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="ID"
+                                                Binding="{Binding Id}"
+                                                Width="45"/>
+
+                            <DataGridTextColumn Header="Nama"
+                                                Binding="{Binding SettingName}"
+                                                Width="*"/>
+
+                            <DataGridTextColumn Header="Nilai"
+                                                Binding="{Binding SettingValue}"
+                                                Width="*"/>
+
+                            <DataGridTextColumn Header="Diperbarui"
+                                                Binding="{Binding UpdatedAt}"
+                                                Width="150"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <TextBlock Text="Klik salah satu data untuk mengubah atau menghapusnya."
+                               Foreground="{DynamicResource MutedBrush}"
+                               FontSize="12"
+                               Margin="0,8,0,0"/>
+                </StackPanel>
+            </ContentControl>
+
+            <!-- Database -->
+            <ContentControl Style="{StaticResource NeuCard}">
+                <StackPanel>
+                    <TextBlock Text="Database"
+                               FontSize="18"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextBrush}"/>
+
+                    <TextBlock x:Name="DbText"
+                               Foreground="{DynamicResource MutedBrush}"
+                               Margin="0,8,0,0"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+            </ContentControl>
+
+            <!-- Tentang Aplikasi -->
+            <ContentControl Style="{StaticResource NeuCard}">
+                <StackPanel>
+                    <TextBlock Text="Tentang aplikasi"
+                               FontSize="18"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextBrush}"/>
+
                     <TextBlock Text="Fokus v1.0 - Pomodoro, Catatan, Alarm dan Jadwal Adzan"
-                               Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0"/>
+                               Foreground="{DynamicResource MutedBrush}"
+                               Margin="0,8,0,0"/>
+
                     <TextBlock Text="Dibangun dengan WPF (.NET) dan SQL Server LocalDB"
-                               Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0"/>
+                               Foreground="{DynamicResource MutedBrush}"
+                               Margin="0,4,0,0"/>
                 </StackPanel>
             </ContentControl>
+
         </StackPanel>
     </ScrollViewer>
 </UserControl>

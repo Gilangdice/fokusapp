@@ -15,7 +15,7 @@
             </Ellipse>
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                 <TextBlock x:Name="ClockText" Text="25:00" FontSize="60" FontWeight="SemiBold"
-                           Foreground="{StaticResource TextBrush}" HorizontalAlignment="Center"/>
+                           Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center"/>
                 <TextBlock x:Name="StatusText" Text="Siap memulai" FontSize="14"
                            Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center"/>
             </StackPanel>

@@ -59,6 +59,8 @@ namespace FokusApp
             }
 
             // Jalankan aplikasi seperti biasa
+            ThemeService.LoadTheme();
+
             Database.Init();
 
             var loginWindow = new LoginWindow();

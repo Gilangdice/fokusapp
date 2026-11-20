@@ -8,7 +8,7 @@
         <ContentControl Style="{StaticResource NeuCard}" Padding="34" VerticalAlignment="Center">
             <StackPanel>
                 <TextBlock Text="Buat akun" FontSize="24" FontWeight="Bold"
-                           Foreground="{StaticResource TextBrush}" HorizontalAlignment="Center"/>
+                           Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center"/>
                 <TextBlock Text="Isi data di bawah ini" Style="{StaticResource Muted}"
                            HorizontalAlignment="Center" Margin="0,2,0,18"/>
 

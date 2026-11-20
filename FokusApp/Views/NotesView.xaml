@@ -11,11 +11,11 @@
             <StackPanel>
                 <TextBlock Text="Catatan" Style="{StaticResource Heading}"/>
                 <TextBlock Text="Rapat tim" FontWeight="SemiBold" Margin="0,14,0,0"
-                           Foreground="{StaticResource TextBrush}"/>
+                           Foreground="{DynamicResource TextBrush}"/>
                 <TextBlock Text="Kirim ringkasan hasil diskusi sebelum pukul 14.00." TextWrapping="Wrap"
                            Style="{StaticResource Muted}"/>
                 <TextBlock Text="Ide fitur" FontWeight="SemiBold" Margin="0,14,0,0"
-                           Foreground="{StaticResource TextBrush}"/>
+                           Foreground="{DynamicResource TextBrush}"/>
                 <TextBlock Text="Notifikasi saat sesi fokus selesai." TextWrapping="Wrap"
                            Style="{StaticResource Muted}"/>
             </StackPanel>
@@ -38,7 +38,7 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <CheckBox Content="{Binding Title}" IsChecked="{Binding IsDone, Mode=TwoWay}"
-                                          Margin="4,8" FontSize="15" Foreground="{StaticResource TextBrush}"/>
+                                          Margin="4,8" FontSize="15" Foreground="{DynamicResource TextBrush}"/>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

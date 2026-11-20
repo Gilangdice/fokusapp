@@ -10,7 +10,7 @@
                 <TextBlock Text="F" FontSize="44" FontWeight="Bold" Foreground="{StaticResource AccentBrush}"
                            HorizontalAlignment="Center"/>
                 <TextBlock Text="Selamat datang" FontSize="24" FontWeight="Bold"
-                           Foreground="{StaticResource TextBrush}" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                           Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center" Margin="0,4,0,0"/>
                 <TextBlock Text="Masuk untuk mulai fokus" Style="{StaticResource Muted}"
                            HorizontalAlignment="Center" Margin="0,2,0,22"/>
 

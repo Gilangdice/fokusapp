@@ -14,7 +14,7 @@
                        Text="Selamat datang"
                        FontSize="26"
                        FontWeight="Bold"
-                       Foreground="{StaticResource TextBrush}"/>
+                       Foreground="{DynamicResource TextBrush}"/>
 
             <TextBlock x:Name="DateText"
                        Style="{StaticResource Muted}"
@@ -33,7 +33,7 @@
                                FontSize="40"
                                FontWeight="SemiBold"
                                Margin="0,12,0,0"
-                               Foreground="{StaticResource TextBrush}"/>
+                               Foreground="{DynamicResource TextBrush}"/>
 
                     <TextBlock Text="Sesi ke-2 dari 4"
                                Style="{StaticResource Muted}"/>
@@ -56,7 +56,7 @@
                                Text="Pilih lokasi di menu Alarm"
                                FontSize="18"
                                Margin="0,8,0,0"
-                               Foreground="{StaticResource TextBrush}"/>
+                               Foreground="{DynamicResource TextBrush}"/>
 
                     <TextBlock x:Name="PrayerLocationText"
                                Text="Lokasi belum dipilih"
@@ -74,12 +74,12 @@
                     <TextBlock Text="Rapat tim: kirim ringkasan sebelum 14.00"
                                TextWrapping="Wrap"
                                Margin="0,12,0,0"
-                               Foreground="{StaticResource TextBrush}"/>
+                               Foreground="{DynamicResource TextBrush}"/>
 
                     <TextBlock Text="Ide fitur: notifikasi saat sesi fokus selesai"
                                TextWrapping="Wrap"
                                Margin="0,8,0,0"
-                               Foreground="{StaticResource TextBrush}"/>
+                               Foreground="{DynamicResource TextBrush}"/>
                 </StackPanel>
             </ContentControl>
 
