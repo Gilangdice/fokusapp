@@ -15,6 +15,7 @@ namespace FokusApp.Views
     {
         private static readonly HttpClient client = new HttpClient();
         private bool _isRestoring = false;
+        private string _draftSoundPath = "";
 
         public AlarmView()
         {
@@ -433,7 +434,23 @@ namespace FokusApp.Views
             return time.Split(' ')[0];
         }
 
-        // --- Fitur Alarm Kustom + Pilih Sound ---
+        // --- Fitur Alarm Kustom (Pilih Audio Dulu -> Set Alarm) ---
+
+        private void PickDraftSoundButton_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new OpenFileDialog
+            {
+                Title = "Pilih Suara Alarm",
+                Filter = "File Audio (*.mp3;*.wav)|*.mp3;*.wav"
+            };
+
+            if (dialog.ShowDialog() == true)
+            {
+                _draftSoundPath = dialog.FileName;
+                SelectedDraftSoundText.Text = $"Suara: {Path.GetFileName(_draftSoundPath)}";
+                SelectedDraftSoundText.ToolTip = _draftSoundPath;
+            }
+        }
 
         private void AddCustomAlarmButton_Click(object sender, RoutedEventArgs e)
         {
@@ -450,8 +467,36 @@ namespace FokusApp.Views
                 return;
             }
 
-            CustomAlarmService.Instance.AddAlarm(rawTime, label);
+            try
+            {
+                CustomAlarmService.Instance.AddAlarm(rawTime, label);
+
+                if (!string.IsNullOrWhiteSpace(_draftSoundPath))
+                {
+                    var newlyAdded = CustomAlarmService.Instance.Alarms
+                        .FindLast(a => a.Time == rawTime);
+                    if (newlyAdded != null)
+                    {
+                        CustomAlarmService.Instance.UpdateAlarmSound(newlyAdded.Id, _draftSoundPath);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Gagal menyimpan alarm ke database:\n" + ex.Message,
+                    "FokusApp - Database",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
+            // Reset draft form setelah alarm di-set
+            _draftSoundPath = "";
+            SelectedDraftSoundText.Text = "Suara: Default";
+            SelectedDraftSoundText.ToolTip = null;
             CustomLabelInput.Clear();
+
             RefreshCustomAlarmList();
         }
 
@@ -490,8 +535,8 @@ namespace FokusApp.Views
                     FontSize = 14,
                     VerticalAlignment = VerticalAlignment.Center
                 };
-                cb.Checked += (_, _) => CustomAlarmService.Instance.ToggleAlarm(alarm.Id, true);
-                cb.Unchecked += (_, _) => CustomAlarmService.Instance.ToggleAlarm(alarm.Id, false);
+                cb.Checked += (_, _) => SafeUpdateAlarm(() => CustomAlarmService.Instance.ToggleAlarm(alarm.Id, true));
+                cb.Unchecked += (_, _) => SafeUpdateAlarm(() => CustomAlarmService.Instance.ToggleAlarm(alarm.Id, false));
 
                 var soundBtn = new Button
                 {
@@ -511,7 +556,7 @@ namespace FokusApp.Views
 
                     if (dialog.ShowDialog() == true)
                     {
-                        CustomAlarmService.Instance.UpdateAlarmSound(alarm.Id, dialog.FileName);
+                        SafeUpdateAlarm(() => CustomAlarmService.Instance.UpdateAlarmSound(alarm.Id, dialog.FileName));
                         RefreshCustomAlarmList();
                     }
                 };
@@ -526,7 +571,7 @@ namespace FokusApp.Views
                 };
                 deleteBtn.Click += (_, _) =>
                 {
-                    CustomAlarmService.Instance.DeleteAlarm(alarm.Id);
+                    SafeUpdateAlarm(() => CustomAlarmService.Instance.DeleteAlarm(alarm.Id));
                     RefreshCustomAlarmList();
                 };
 
@@ -539,6 +584,22 @@ namespace FokusApp.Views
                 row.Children.Add(deleteBtn);
 
                 CustomAlarmListPanel.Children.Add(row);
+            }
+        }
+
+        private static void SafeUpdateAlarm(Action action)
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Gagal memperbarui alarm di database:\n" + ex.Message,
+                    "FokusApp - Database",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
             }
         }
     }

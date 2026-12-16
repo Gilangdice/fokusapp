@@ -1,4 +1,5 @@
-﻿
+﻿using System;
+using System.Data;
 using FokusApp.Models;
 using Microsoft.Data.SqlClient;
 
@@ -9,12 +10,15 @@ namespace FokusApp.Services
         private const string Server = @"(localdb)\MSSQLLocalDB";
         private const string DbName = "FokusDB";
 
+        internal static string ConnectionString => ConnStr;
+
         private static string ConnStr => new SqlConnectionStringBuilder
         {
             DataSource = Server,
             InitialCatalog = DbName,
             IntegratedSecurity = true,
-            TrustServerCertificate = true
+            TrustServerCertificate = true,
+            ConnectTimeout = 10
         }.ConnectionString;
 
         public static string Description => $"SQL Server {Server} / {DbName}";
@@ -43,39 +47,210 @@ namespace FokusApp.Services
             {
                 conn.Open();
 
-                using var cmd = conn.CreateCommand();
+                using (var cmd = conn.CreateCommand())
+                {
+                    cmd.CommandText = @"
+                        IF OBJECT_ID('dbo.users', 'U') IS NULL
+                        CREATE TABLE dbo.users (
+                            id INT IDENTITY(1,1) PRIMARY KEY,
+                            username NVARCHAR(50) NOT NULL UNIQUE,
+                            email NVARCHAR(150) NOT NULL UNIQUE,
+                            password_hash NVARCHAR(200) NULL,
+                            display_name NVARCHAR(100) NOT NULL,
+                            login_method NVARCHAR(20) NOT NULL DEFAULT 'lokal',
+                            created_at DATETIME2 NOT NULL DEFAULT SYSDATETIME()
+                        );
 
-                cmd.CommandText = @"
-                    IF OBJECT_ID('dbo.users', 'U') IS NULL
-                    CREATE TABLE dbo.users (
-                        id INT IDENTITY(1,1) PRIMARY KEY,
-                        username NVARCHAR(50) NOT NULL UNIQUE,
-                        email NVARCHAR(150) NOT NULL UNIQUE,
-                        password_hash NVARCHAR(200) NULL,
-                        display_name NVARCHAR(100) NOT NULL,
-                        login_method NVARCHAR(20) NOT NULL DEFAULT 'lokal',
-                        created_at DATETIME2 NOT NULL DEFAULT SYSDATETIME()
-                    )";
+                        IF OBJECT_ID('dbo.app_settings', 'U') IS NULL
+                        CREATE TABLE dbo.app_settings (
+                            id INT IDENTITY(1,1) PRIMARY KEY,
+                            setting_name NVARCHAR(100) NOT NULL UNIQUE,
+                            setting_value NVARCHAR(500) NOT NULL,
+                            updated_at DATETIME2 NOT NULL DEFAULT SYSDATETIME()
+                        );
 
-                cmd.ExecuteNonQuery();
+                        IF OBJECT_ID('dbo.custom_alarms', 'U') IS NULL
+                        CREATE TABLE dbo.custom_alarms (
+                            id INT IDENTITY(1,1) PRIMARY KEY,
+                            alarm_key NVARCHAR(64) NOT NULL UNIQUE,
+                            alarm_time NVARCHAR(10) NOT NULL,
+                            label NVARCHAR(100) NOT NULL,
+                            is_enabled BIT NOT NULL DEFAULT 1,
+                            sound_path NVARCHAR(500) NOT NULL DEFAULT '',
+                            last_triggered_date NVARCHAR(20) NOT NULL DEFAULT '',
+                            created_at DATETIME2 NOT NULL DEFAULT SYSDATETIME()
+                        );";
+                    cmd.ExecuteNonQuery();
+                }
 
-                cmd.CommandText = @"
-                    IF OBJECT_ID('dbo.app_settings', 'U') IS NULL
-                    CREATE TABLE dbo.app_settings (
-                        id INT IDENTITY(1,1) PRIMARY KEY,
-                        setting_name NVARCHAR(100) NOT NULL UNIQUE,
-                        setting_value NVARCHAR(500) NOT NULL,
-                        updated_at DATETIME2 NOT NULL DEFAULT SYSDATETIME()
-                    )";
+                // Pastikan semua Stored Procedure otomatis dibuat jika belum ada
+                EnsureStoredProcedures(conn);
 
-                cmd.ExecuteNonQuery();
-
-                cmd.CommandText = "SELECT COUNT(*) FROM dbo.users";
-                count = (int)cmd.ExecuteScalar()!;
+                using (var countCmd = conn.CreateCommand())
+                {
+                    countCmd.CommandText = "SELECT COUNT(*) FROM dbo.users";
+                    count = (int)countCmd.ExecuteScalar()!;
+                }
             }
 
             if (count == 0)
                 Register("admin", "admin@fokus.local", "admin123", "Administrator");
+        }
+
+        private static void EnsureStoredProcedures(SqlConnection conn)
+        {
+            string[] procedures =
+            {
+                @"CREATE OR ALTER PROCEDURE dbo.usp_Users_Register
+                    @Username NVARCHAR(50),
+                    @Email NVARCHAR(150),
+                    @PasswordHash NVARCHAR(200) = NULL,
+                    @DisplayName NVARCHAR(100),
+                    @LoginMethod NVARCHAR(20) = 'lokal'
+                AS
+                BEGIN
+                    SET NOCOUNT ON;
+                    INSERT INTO dbo.users (username, email, password_hash, display_name, login_method)
+                    VALUES (@Username, @Email, @PasswordHash, @DisplayName, @LoginMethod);
+
+                    SELECT id, username, email, display_name, login_method, created_at
+                    FROM dbo.users
+                    WHERE id = SCOPE_IDENTITY();
+                END",
+
+                @"CREATE OR ALTER PROCEDURE dbo.usp_Users_Login
+                    @Identity NVARCHAR(150)
+                AS
+                BEGIN
+                    SET NOCOUNT ON;
+                    SELECT id, username, email, display_name, login_method, created_at, password_hash
+                    FROM dbo.users
+                    WHERE username = @Identity OR email = LOWER(@Identity);
+                END",
+
+                @"CREATE OR ALTER PROCEDURE dbo.usp_Users_GetByEmail
+                    @Email NVARCHAR(150)
+                AS
+                BEGIN
+                    SET NOCOUNT ON;
+                    SELECT id, username, email, display_name, login_method, created_at
+                    FROM dbo.users
+                    WHERE email = LOWER(@Email);
+                END",
+
+                @"CREATE OR ALTER PROCEDURE dbo.usp_Users_UsernameExists
+                    @Username NVARCHAR(50)
+                AS
+                BEGIN
+                    SET NOCOUNT ON;
+                    SELECT COUNT(*) FROM dbo.users WHERE username = @Username;
+                END",
+
+                @"CREATE OR ALTER PROCEDURE dbo.usp_AppSettings_Upsert
+                    @SettingName NVARCHAR(100),
+                    @SettingValue NVARCHAR(500)
+                AS
+                BEGIN
+                    SET NOCOUNT ON;
+                    IF EXISTS (SELECT 1 FROM dbo.app_settings WHERE setting_name = @SettingName)
+                    BEGIN
+                        UPDATE dbo.app_settings
+                        SET setting_value = @SettingValue,
+                            updated_at = SYSDATETIME()
+                        WHERE setting_name = @SettingName;
+                    END
+                    ELSE
+                    BEGIN
+                        INSERT INTO dbo.app_settings (setting_name, setting_value, updated_at)
+                        VALUES (@SettingName, @SettingValue, SYSDATETIME());
+                    END
+                END",
+
+                @"CREATE OR ALTER PROCEDURE dbo.usp_AppSettings_GetAll
+                AS
+                BEGIN
+                    SET NOCOUNT ON;
+                    SELECT id, setting_name, setting_value, updated_at
+                    FROM dbo.app_settings
+                    ORDER BY setting_name ASC;
+                END",
+
+                @"CREATE OR ALTER PROCEDURE dbo.usp_AppSettings_GetByName
+                    @SettingName NVARCHAR(100)
+                AS
+                BEGIN
+                    SET NOCOUNT ON;
+                    SELECT id, setting_name, setting_value, updated_at
+                    FROM dbo.app_settings
+                    WHERE setting_name = @SettingName;
+                END",
+
+                @"CREATE OR ALTER PROCEDURE dbo.usp_AppSettings_Delete
+                    @SettingName NVARCHAR(100)
+                AS
+                BEGIN
+                    SET NOCOUNT ON;
+                    DELETE FROM dbo.app_settings
+                    WHERE setting_name = @SettingName;
+                END",
+
+                @"CREATE OR ALTER PROCEDURE dbo.usp_CustomAlarms_GetAll
+                AS
+                BEGIN
+                    SET NOCOUNT ON;
+                    SELECT alarm_key, alarm_time, label, is_enabled, sound_path, last_triggered_date
+                    FROM dbo.custom_alarms
+                    ORDER BY alarm_time ASC;
+                END",
+
+                @"CREATE OR ALTER PROCEDURE dbo.usp_CustomAlarms_Insert
+                    @AlarmKey NVARCHAR(64),
+                    @AlarmTime NVARCHAR(10),
+                    @Label NVARCHAR(100),
+                    @IsEnabled BIT,
+                    @SoundPath NVARCHAR(500) = ''
+                AS
+                BEGIN
+                    SET NOCOUNT ON;
+                    INSERT INTO dbo.custom_alarms (alarm_key, alarm_time, label, is_enabled, sound_path)
+                    VALUES (@AlarmKey, @AlarmTime, @Label, @IsEnabled, ISNULL(@SoundPath, ''));
+                END",
+
+                @"CREATE OR ALTER PROCEDURE dbo.usp_CustomAlarms_Update
+                    @AlarmKey NVARCHAR(64),
+                    @AlarmTime NVARCHAR(10),
+                    @Label NVARCHAR(100),
+                    @IsEnabled BIT,
+                    @SoundPath NVARCHAR(500) = '',
+                    @LastTriggeredDate NVARCHAR(20) = ''
+                AS
+                BEGIN
+                    SET NOCOUNT ON;
+                    UPDATE dbo.custom_alarms
+                    SET alarm_time = @AlarmTime,
+                        label = @Label,
+                        is_enabled = @IsEnabled,
+                        sound_path = ISNULL(@SoundPath, ''),
+                        last_triggered_date = ISNULL(@LastTriggeredDate, '')
+                    WHERE alarm_key = @AlarmKey;
+                END",
+
+                @"CREATE OR ALTER PROCEDURE dbo.usp_CustomAlarms_Delete
+                    @AlarmKey NVARCHAR(64)
+                AS
+                BEGIN
+                    SET NOCOUNT ON;
+                    DELETE FROM dbo.custom_alarms
+                    WHERE alarm_key = @AlarmKey;
+                END"
+            };
+
+            foreach (var sql in procedures)
+            {
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = sql;
+                cmd.ExecuteNonQuery();
+            }
         }
 
         public static (bool Ok, string Message) Register(
@@ -87,24 +262,24 @@ namespace FokusApp.Services
             using var conn = new SqlConnection(ConnStr);
             conn.Open();
 
-            using var cmd = conn.CreateCommand();
+            using var cmd = new SqlCommand("dbo.usp_Users_Register", conn)
+            {
+                CommandType = CommandType.StoredProcedure
+            };
 
-            cmd.CommandText = @"
-                INSERT INTO dbo.users
-                (username, email, password_hash, display_name, login_method)
-                VALUES (@u, @e, @p, @d, 'lokal')";
+            string resolvedDisplay = string.IsNullOrWhiteSpace(displayName)
+                ? username.Trim()
+                : displayName.Trim();
 
-            cmd.Parameters.AddWithValue("@u", username.Trim());
-            cmd.Parameters.AddWithValue("@e", email.Trim().ToLowerInvariant());
-            cmd.Parameters.AddWithValue("@p", PasswordHasher.Hash(password));
-            cmd.Parameters.AddWithValue("@d",
-                string.IsNullOrWhiteSpace(displayName)
-                    ? username.Trim()
-                    : displayName.Trim());
+            cmd.Parameters.Add("@Username", SqlDbType.NVarChar, 50).Value = username.Trim();
+            cmd.Parameters.Add("@Email", SqlDbType.NVarChar, 150).Value = email.Trim().ToLowerInvariant();
+            cmd.Parameters.Add("@PasswordHash", SqlDbType.NVarChar, 200).Value = PasswordHasher.Hash(password);
+            cmd.Parameters.Add("@DisplayName", SqlDbType.NVarChar, 100).Value = resolvedDisplay;
+            cmd.Parameters.Add("@LoginMethod", SqlDbType.NVarChar, 20).Value = "lokal";
 
             try
             {
-                cmd.ExecuteNonQuery();
+                using var reader = cmd.ExecuteReader();
                 return (true, "Pendaftaran berhasil.");
             }
             catch (SqlException ex) when (ex.Number == 2627 || ex.Number == 2601)
@@ -118,15 +293,12 @@ namespace FokusApp.Services
             using var conn = new SqlConnection(ConnStr);
             conn.Open();
 
-            using var cmd = conn.CreateCommand();
+            using var cmd = new SqlCommand("dbo.usp_Users_Login", conn)
+            {
+                CommandType = CommandType.StoredProcedure
+            };
 
-            cmd.CommandText = @"
-                SELECT TOP 1 id, username, email, display_name,
-                login_method, created_at, password_hash
-                FROM dbo.users
-                WHERE username = @i OR email = @i";
-
-            cmd.Parameters.AddWithValue("@i", identity.Trim());
+            cmd.Parameters.Add("@Identity", SqlDbType.NVarChar, 150).Value = identity.Trim();
 
             using var r = cmd.ExecuteReader();
 
@@ -144,17 +316,14 @@ namespace FokusApp.Services
             using var conn = new SqlConnection(ConnStr);
             conn.Open();
 
-            using (var find = conn.CreateCommand())
+            using (var findCmd = new SqlCommand("dbo.usp_Users_GetByEmail", conn)
             {
-                find.CommandText = @"
-                    SELECT TOP 1 id, username, email, display_name,
-                    login_method, created_at
-                    FROM dbo.users WHERE email = @e";
+                CommandType = CommandType.StoredProcedure
+            })
+            {
+                findCmd.Parameters.Add("@Email", SqlDbType.NVarChar, 150).Value = email;
 
-                find.Parameters.AddWithValue("@e", email);
-
-                using var r = find.ExecuteReader();
-
+                using var r = findCmd.ExecuteReader();
                 if (r.Read()) return ReadUser(r);
             }
 
@@ -173,20 +342,18 @@ namespace FokusApp.Services
                 ? username
                 : name.Trim();
 
-            using var ins = conn.CreateCommand();
+            using var insCmd = new SqlCommand("dbo.usp_Users_Register", conn)
+            {
+                CommandType = CommandType.StoredProcedure
+            };
 
-            ins.CommandText = @"
-                INSERT INTO dbo.users
-                (username, email, password_hash, display_name, login_method)
-                OUTPUT INSERTED.id, INSERTED.username, INSERTED.email,
-                INSERTED.display_name, INSERTED.login_method, INSERTED.created_at
-                VALUES (@u, @e, NULL, @d, 'google')";
+            insCmd.Parameters.Add("@Username", SqlDbType.NVarChar, 50).Value = username;
+            insCmd.Parameters.Add("@Email", SqlDbType.NVarChar, 150).Value = email;
+            insCmd.Parameters.Add("@PasswordHash", SqlDbType.NVarChar, 200).Value = DBNull.Value;
+            insCmd.Parameters.Add("@DisplayName", SqlDbType.NVarChar, 100).Value = display;
+            insCmd.Parameters.Add("@LoginMethod", SqlDbType.NVarChar, 20).Value = "google";
 
-            ins.Parameters.AddWithValue("@u", username);
-            ins.Parameters.AddWithValue("@e", email);
-            ins.Parameters.AddWithValue("@d", display);
-
-            using var created = ins.ExecuteReader();
+            using var created = insCmd.ExecuteReader();
             created.Read();
 
             return ReadUser(created);
@@ -194,12 +361,12 @@ namespace FokusApp.Services
 
         private static bool UsernameExists(SqlConnection conn, string username)
         {
-            using var cmd = conn.CreateCommand();
+            using var cmd = new SqlCommand("dbo.usp_Users_UsernameExists", conn)
+            {
+                CommandType = CommandType.StoredProcedure
+            };
 
-            cmd.CommandText =
-                "SELECT COUNT(*) FROM dbo.users WHERE username = @u";
-
-            cmd.Parameters.AddWithValue("@u", username);
+            cmd.Parameters.Add("@Username", SqlDbType.NVarChar, 50).Value = username;
 
             return (int)cmd.ExecuteScalar()! > 0;
         }

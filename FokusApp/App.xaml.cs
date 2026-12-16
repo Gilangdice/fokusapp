@@ -1,4 +1,3 @@
-
 using System;
 using System.Windows;
 using FokusApp.Services;
@@ -11,6 +10,17 @@ namespace FokusApp
         protected override async void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+
+            DispatcherUnhandledException += (_, args) =>
+            {
+                MessageBox.Show(
+                    "Terjadi error tak terduga saat menjalankan FokusApp:\n\n" +
+                    args.Exception.Message,
+                    "FokusApp - Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+                args.Handled = true;
+            };
 
             ShutdownMode = ShutdownMode.OnMainWindowClose;
 
@@ -59,14 +69,33 @@ namespace FokusApp
             }
 
             // Jalankan aplikasi seperti biasa
-            ThemeService.LoadTheme();
+            try
+            {
+                ThemeService.LoadTheme();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("Gagal memuat tema: " + ex.Message);
+            }
 
-            Database.Init();
+            try
+            {
+                Database.Init();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Koneksi ke database SQL Server LocalDB gagal.\n" +
+                    "Pastikan SQL Server Express LocalDB terpasang di komputer ini.\n\n" +
+                    "Detail error:\n" + ex.Message,
+                    "FokusApp - Koneksi Database Gagal",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
 
-            var loginWindow = new LoginWindow();
-
-            MainWindow = loginWindow;
-            loginWindow.Show();
+            var splashWindow = new SplashWindow();
+            MainWindow = splashWindow;
+            splashWindow.Show();
         }
     }
 }

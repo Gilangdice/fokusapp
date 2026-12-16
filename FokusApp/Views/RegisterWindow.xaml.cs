@@ -1,4 +1,5 @@
-﻿using System.Windows;
+﻿using System;
+using System.Windows;
 using FokusApp.Services;
 
 namespace FokusApp.Views
@@ -26,8 +27,16 @@ namespace FokusApp.Views
             if (pass != Pass2Box.Password) { ErrorText.Text = "Password dan pengulangannya tidak sama."; return; }
 
             // 2. Simpan ke database
-            var (ok, message) = Database.Register(user, email, pass);
-            if (!ok) { ErrorText.Text = message; return; }
+            try
+            {
+                var (ok, message) = Database.Register(user, email, pass);
+                if (!ok) { ErrorText.Text = message; return; }
+            }
+            catch (Exception ex)
+            {
+                ErrorText.Text = "Koneksi ke database gagal (pastikan SQL Server LocalDB terpasang): " + ex.Message;
+                return;
+            }
 
             // 3. Beri tahu jendela login bahwa pendaftaran berhasil, lalu tutup
             CreatedUsername = user;

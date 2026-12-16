@@ -27,7 +27,19 @@ namespace FokusApp.Views
         private void LoadSettings()
         {
             SettingsGrid.ItemsSource = null;
-            SettingsGrid.ItemsSource = AppSettingService.GetAll();
+
+            try
+            {
+                SettingsGrid.ItemsSource = AppSettingService.GetAll();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Gagal memuat data pengaturan dari database:\n" + ex.Message,
+                    "FokusApp - Database",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
         }
 
         // LIGHT MODE

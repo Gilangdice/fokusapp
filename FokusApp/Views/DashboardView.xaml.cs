@@ -27,6 +27,17 @@ namespace FokusApp.Views
             UpdatePomodoroCard();
             LoadPrayerSchedule();
             LoadInitialTasks();
+            RefreshAlarms();
+
+            // Subscribe perubahan alarm & refresh tiap masuk halaman
+            Loaded += (_, _) =>
+            {
+                CustomAlarmService.Instance.AlarmsChanged -= RefreshAlarms;
+                CustomAlarmService.Instance.AlarmsChanged += RefreshAlarms;
+                RefreshAlarms();
+                if (!_timer.IsEnabled)
+                    _timer.Start();
+            };
 
             // Timer 1 detik untuk jam, countdown sholat, dan sinkronisasi Pomodoro
             _timer = new DispatcherTimer
@@ -36,8 +47,29 @@ namespace FokusApp.Views
             _timer.Tick += Timer_Tick;
             _timer.Start();
 
-            // Stop timer saat pindah menu biar hemat RAM
-            Unloaded += (_, _) => _timer.Stop();
+            // Stop timer & unsubscribe event saat pindah menu biar hemat RAM
+            Unloaded += (_, _) =>
+            {
+                _timer.Stop();
+                CustomAlarmService.Instance.AlarmsChanged -= RefreshAlarms;
+            };
+        }
+
+        private void RefreshAlarms()
+        {
+            Dispatcher.Invoke(() =>
+            {
+                var alarms = CustomAlarmService.Instance.Alarms
+                    .Where(a => a.IsEnabled)
+                    .OrderBy(a => a.Time)
+                    .ToList();
+
+                DashboardAlarmsList.ItemsSource = alarms;
+                AlarmCountText.Text = $"{alarms.Count} aktif";
+                EmptyAlarmText.Visibility = alarms.Count == 0
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+            });
         }
 
         private void Timer_Tick(object? sender, EventArgs e)

@@ -8,20 +8,19 @@
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
-        <ContentControl Grid.Column="0"
-                        Style="{StaticResource NeuCard}">
+        <!-- Kartu Jadwal Salat -->
+        <ContentControl Style="{StaticResource NeuCard}">
             <StackPanel>
                 <TextBlock Text="Jadwal Salat"
                            Style="{StaticResource Heading}"/>
 
                 <TextBlock Text="Pilih lokasi kamu"
                            Margin="0,12,0,5"
-                           Foreground="{DynamicResource TextBrush}"/>
+                           Foreground="{StaticResource TextBrush}"/>
 
                 <TextBlock Text="Provinsi"
                            Margin="0,8,0,4"
-                           Foreground="{DynamicResource TextBrush}"/>
-
+                           Foreground="{StaticResource TextBrush}"/>
                 <ComboBox x:Name="ProvinceComboBox"
                           Height="36"
                           Padding="6"
@@ -30,8 +29,7 @@
 
                 <TextBlock Text="Kabupaten / Kota"
                            Margin="0,10,0,4"
-                           Foreground="{DynamicResource TextBrush}"/>
-
+                           Foreground="{StaticResource TextBrush}"/>
                 <ComboBox x:Name="RegencyComboBox"
                           Height="36"
                           Padding="6"
@@ -40,8 +38,7 @@
 
                 <TextBlock Text="Kecamatan"
                            Margin="0,10,0,4"
-                           Foreground="{DynamicResource TextBrush}"/>
-
+                           Foreground="{StaticResource TextBrush}"/>
                 <ComboBox x:Name="DistrictComboBox"
                           Height="36"
                           Padding="6"
@@ -64,7 +61,7 @@
                 <TextBlock x:Name="SelectedLocationText"
                            Text="Belum ada lokasi dipilih"
                            FontSize="12"
-                           Foreground="{DynamicResource TextBrush}"
+                           Foreground="{StaticResource TextBrush}"
                            Margin="0,0,0,8"/>
 
                 <Grid>
@@ -72,7 +69,6 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-
                     <Grid.RowDefinitions>
                         <RowDefinition Height="32"/>
                         <RowDefinition Height="32"/>
@@ -81,77 +77,62 @@
                         <RowDefinition Height="32"/>
                     </Grid.RowDefinitions>
 
-                    <TextBlock Grid.Row="0"
-                               Text="Subuh"
+                    <TextBlock Grid.Row="0" Text="Subuh"
                                VerticalAlignment="Center"
-                               Foreground="{DynamicResource TextBrush}"/>
-
+                               Foreground="{StaticResource TextBrush}"/>
                     <TextBlock x:Name="FajrText"
-                               Grid.Row="0"
-                               Grid.Column="1"
+                               Grid.Row="0" Grid.Column="1"
                                Text="--:--"
                                FontSize="17"
-                               Foreground="{DynamicResource TextBrush}"/>
+                               Foreground="{StaticResource TextBrush}"/>
 
-                    <TextBlock Grid.Row="1"
-                               Text="Dzuhur"
+                    <TextBlock Grid.Row="1" Text="Dzuhur"
                                VerticalAlignment="Center"
-                               Foreground="{DynamicResource TextBrush}"/>
-
+                               Foreground="{StaticResource TextBrush}"/>
                     <TextBlock x:Name="DhuhrText"
-                               Grid.Row="1"
-                               Grid.Column="1"
+                               Grid.Row="1" Grid.Column="1"
                                Text="--:--"
                                FontSize="17"
-                               Foreground="{DynamicResource TextBrush}"/>
+                               Foreground="{StaticResource TextBrush}"/>
 
-                    <TextBlock Grid.Row="2"
-                               Text="Ashar"
+                    <TextBlock Grid.Row="2" Text="Ashar"
                                VerticalAlignment="Center"
-                               Foreground="{DynamicResource TextBrush}"/>
-
+                               Foreground="{StaticResource TextBrush}"/>
                     <TextBlock x:Name="AsrText"
-                               Grid.Row="2"
-                               Grid.Column="1"
+                               Grid.Row="2" Grid.Column="1"
                                Text="--:--"
                                FontSize="17"
-                               Foreground="{DynamicResource TextBrush}"/>
+                               Foreground="{StaticResource TextBrush}"/>
 
-                    <TextBlock Grid.Row="3"
-                               Text="Maghrib"
+                    <TextBlock Grid.Row="3" Text="Maghrib"
                                VerticalAlignment="Center"
-                               Foreground="{DynamicResource TextBrush}"/>
-
+                               Foreground="{StaticResource TextBrush}"/>
                     <TextBlock x:Name="MaghribText"
-                               Grid.Row="3"
-                               Grid.Column="1"
+                               Grid.Row="3" Grid.Column="1"
                                Text="--:--"
                                FontSize="17"
-                               Foreground="{DynamicResource TextBrush}"/>
+                               Foreground="{StaticResource TextBrush}"/>
 
-                    <TextBlock Grid.Row="4"
-                               Text="Isya"
+                    <TextBlock Grid.Row="4" Text="Isya"
                                VerticalAlignment="Center"
-                               Foreground="{DynamicResource TextBrush}"/>
-
+                               Foreground="{StaticResource TextBrush}"/>
                     <TextBlock x:Name="IshaText"
-                               Grid.Row="4"
-                               Grid.Column="1"
+                               Grid.Row="4" Grid.Column="1"
                                Text="--:--"
                                FontSize="17"
-                               Foreground="{DynamicResource TextBrush}"/>
+                               Foreground="{StaticResource TextBrush}"/>
                 </Grid>
             </StackPanel>
         </ContentControl>
 
-        <!-- KOLOM KANAN -->
+        <!-- Kolom Kanan: Alarm Salat + Alarm Kustom -->
         <Grid Grid.Column="1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
-            <!-- PENGATURAN ALARM SALAT -->
+            <!-- Kartu Pengaturan Alarm Salat -->
             <ContentControl Grid.Row="0"
                             Style="{StaticResource NeuCard}">
                 <StackPanel>
@@ -160,45 +141,16 @@
 
                     <TextBlock Text="Pilih waktu salat yang ingin diingatkan."
                                FontSize="13"
-                               Margin="0,12,0,15"
-                               Foreground="{DynamicResource TextBrush}"
+                               Margin="0,8,0,10"
+                               Foreground="{StaticResource TextBrush}"
                                TextWrapping="Wrap"/>
 
                     <UniformGrid Columns="2">
-                        <CheckBox x:Name="FajrAlarmCheckBox"
-                                  Content="Subuh"
-                                  IsChecked="False"
-                                  FontSize="15"
-                                  Margin="0,4"
-                                  Foreground="{DynamicResource TextBrush}"/>
-
-                        <CheckBox x:Name="DhuhrAlarmCheckBox"
-                                  Content="Dzuhur"
-                                  IsChecked="False"
-                                  FontSize="15"
-                                  Margin="0,4"
-                                  Foreground="{DynamicResource TextBrush}"/>
-
-                        <CheckBox x:Name="AsrAlarmCheckBox"
-                                  Content="Ashar"
-                                  IsChecked="False"
-                                  FontSize="15"
-                                  Margin="0,4"
-                                  Foreground="{DynamicResource TextBrush}"/>
-
-                        <CheckBox x:Name="MaghribAlarmCheckBox"
-                                  Content="Maghrib"
-                                  IsChecked="False"
-                                  FontSize="15"
-                                  Margin="0,4"
-                                  Foreground="{DynamicResource TextBrush}"/>
-
-                        <CheckBox x:Name="IshaAlarmCheckBox"
-                                  Content="Isya"
-                                  IsChecked="False"
-                                  FontSize="15"
-                                  Margin="0,4"
-                                  Foreground="{DynamicResource TextBrush}"/>
+                        <CheckBox x:Name="FajrAlarmCheckBox" Content="Subuh" FontSize="15" Margin="0,4" Foreground="{StaticResource TextBrush}"/>
+                        <CheckBox x:Name="DhuhrAlarmCheckBox" Content="Dzuhur" FontSize="15" Margin="0,4" Foreground="{StaticResource TextBrush}"/>
+                        <CheckBox x:Name="AsrAlarmCheckBox" Content="Ashar" FontSize="15" Margin="0,4" Foreground="{StaticResource TextBrush}"/>
+                        <CheckBox x:Name="MaghribAlarmCheckBox" Content="Maghrib" FontSize="15" Margin="0,4" Foreground="{StaticResource TextBrush}"/>
+                        <CheckBox x:Name="IshaAlarmCheckBox" Content="Isya" FontSize="15" Margin="0,4" Foreground="{StaticResource TextBrush}"/>
                     </UniformGrid>
 
                     <Button x:Name="SaveAlarmSettingsButton"
@@ -211,7 +163,7 @@
                 </StackPanel>
             </ContentControl>
 
-            <!-- ALARM KUSTOM -->
+            <!-- Kartu Alarm Kustom -->
             <ContentControl Grid.Row="1"
                             Style="{StaticResource NeuCard}">
                 <Grid>
@@ -225,46 +177,68 @@
                                Text="Alarm Kustom"
                                Style="{StaticResource Heading}"/>
 
-                    <!-- FORM TAMBAH ALARM -->
-                    <Grid Grid.Row="1"
-                          Margin="0,12,0,12">
+                    <!-- Form Set Alarm (Jam + Label + Pilih Audio dulu -> Set Alarm) -->
+                    <StackPanel Grid.Row="1" Margin="0,12,0,12">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="85"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
 
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="85"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
+                            <TextBox x:Name="CustomTimeInput"
+                                     Grid.Column="0"
+                                     Text="07:00"
+                                     Height="36"
+                                     Padding="6"
+                                     FontSize="14"
+                                     VerticalContentAlignment="Center"
+                                     ToolTip="Format 24 jam (contoh: 07:30 atau 21:15)"/>
 
-                        <TextBox x:Name="CustomTimeInput"
-                                 Grid.Column="0"
-                                 Text="07:00"
-                                 Height="36"
-                                 Padding="6"
-                                 FontSize="14"
-                                 VerticalContentAlignment="Center"
-                                 ToolTip="Format 24 jam (contoh: 07:30 atau 21:15)"/>
+                            <TextBox x:Name="CustomLabelInput"
+                                     Grid.Column="1"
+                                     Height="36"
+                                     Margin="8,0,0,0"
+                                     Padding="6"
+                                     FontSize="14"
+                                     VerticalContentAlignment="Center"
+                                     ToolTip="Nama alarm (contoh: Kuliah Pagi)"/>
+                        </Grid>
 
-                        <TextBox x:Name="CustomLabelInput"
-                                 Grid.Column="1"
-                                 Height="36"
-                                 Margin="8,0,8,0"
-                                 Padding="6"
-                                 FontSize="14"
-                                 VerticalContentAlignment="Center"
-                                 ToolTip="Nama alarm (contoh: Kuliah Pagi)"/>
+                        <Grid Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
 
-                        <Button x:Name="AddCustomAlarmButton"
-                                Grid.Column="2"
-                                Content="+ Tambah"
-                                Height="36"
-                                Padding="12,0"
-                                Style="{StaticResource NeuButtonAccent}"
-                                Click="AddCustomAlarmButton_Click"/>
-                    </Grid>
+                            <Button x:Name="PickDraftSoundButton"
+                                    Grid.Column="0"
+                                    Content="🎵 Pilih Audio"
+                                    Height="36"
+                                    Padding="10,0"
+                                    Click="PickDraftSoundButton_Click"/>
 
-                    <!-- DAFTAR ALARM -->
-                    <ScrollViewer Grid.Row="2"
-                                  VerticalScrollBarVisibility="Auto">
+                            <TextBlock x:Name="SelectedDraftSoundText"
+                                       Grid.Column="1"
+                                       Text="Suara: Default"
+                                       VerticalAlignment="Center"
+                                       Margin="8,0,8,0"
+                                       FontSize="12"
+                                       Opacity="0.8"
+                                       TextTrimming="CharacterEllipsis"/>
+
+                            <Button x:Name="AddCustomAlarmButton"
+                                    Grid.Column="2"
+                                    Content="Set Alarm"
+                                    Height="36"
+                                    Padding="14,0"
+                                    Style="{StaticResource NeuButtonAccent}"
+                                    Click="AddCustomAlarmButton_Click"/>
+                        </Grid>
+                    </StackPanel>
+
+                    <!-- Daftar Alarm Kustom -->
+                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
                         <StackPanel x:Name="CustomAlarmListPanel"/>
                     </ScrollViewer>
                 </Grid>

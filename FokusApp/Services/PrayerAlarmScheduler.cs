@@ -99,6 +99,16 @@ namespace FokusApp.Services
         // Menentukan perintah untuk menjalankan FokusApp
         private static string GetApplicationCommand(string arguments)
         {
+            string? processPath = Environment.ProcessPath;
+
+            if (!string.IsNullOrWhiteSpace(processPath) &&
+                !Path.GetFileNameWithoutExtension(processPath)
+                    .Equals("dotnet", StringComparison.OrdinalIgnoreCase) &&
+                File.Exists(processPath))
+            {
+                return $"\"{Path.GetFullPath(processPath)}\" {arguments}";
+            }
+
             string? assemblyPath =
                 Assembly.GetEntryAssembly()?.Location;
 
@@ -116,11 +126,9 @@ namespace FokusApp.Services
                 }
 
                 // Jika apphost tidak tersedia, jalankan melalui dotnet
-                string? dotnetPath = Environment.ProcessPath;
-
-                if (!string.IsNullOrWhiteSpace(dotnetPath))
+                if (!string.IsNullOrWhiteSpace(processPath))
                 {
-                    return $"\"{dotnetPath}\" \"{assemblyPath}\" {arguments}";
+                    return $"\"{processPath}\" \"{assemblyPath}\" {arguments}";
                 }
             }
 

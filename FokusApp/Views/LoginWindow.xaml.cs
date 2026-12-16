@@ -25,15 +25,22 @@ namespace FokusApp.Views
                 return;
             }
 
-            User? user = Database.Login(identity, pass);
-            if (user == null)
+            try
             {
-                ErrorText.Text = "Username/email atau password salah.";
-                PassBox.Clear();
-                return;
-            }
+                User? user = Database.Login(identity, pass);
+                if (user == null)
+                {
+                    ErrorText.Text = "Username/email atau password salah.";
+                    PassBox.Clear();
+                    return;
+                }
 
-            OpenMain(user);
+                OpenMain(user);
+            }
+            catch (Exception ex)
+            {
+                ErrorText.Text = "Koneksi ke database gagal (pastikan SQL Server LocalDB terpasang): " + ex.Message;
+            }
         }
 
         // Login Google: buka browser, ambil email, simpan/ambil akun di database

@@ -1,12 +1,13 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Data;
 using System.IO;
 using System.Linq;
 using System.Media;
-using System.Text.Json;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Microsoft.Data.SqlClient;
 
 namespace FokusApp.Services
 {
@@ -24,7 +25,8 @@ namespace FokusApp.Services
     {
         public static CustomAlarmService Instance { get; } = new();
 
-        private readonly string _filePath;
+        private static string ConnStr => Database.ConnectionString;
+
         private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
         private readonly MediaPlayer _player = new();
 
@@ -33,13 +35,7 @@ namespace FokusApp.Services
 
         private CustomAlarmService()
         {
-            string folder = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "FokusApp");
-            Directory.CreateDirectory(folder);
-            _filePath = Path.Combine(folder, "custom_alarms.json");
-
-            Load();
+            LoadFromDb();
 
             _timer.Tick += Timer_Tick;
             _timer.Start();
@@ -51,14 +47,12 @@ namespace FokusApp.Services
             string currentTime = now.ToString("HH:mm");
             string today = now.ToString("yyyy-MM-dd");
 
-            bool updated = false;
-
             foreach (var alarm in Alarms.Where(a => a.IsEnabled))
             {
                 if (alarm.Time == currentTime && alarm.LastTriggeredDate != today)
                 {
                     alarm.LastTriggeredDate = today;
-                    updated = true;
+                    try { UpdateAlarmInDb(alarm); } catch { }
 
                     PlaySound(alarm.SoundPath);
 
@@ -72,8 +66,6 @@ namespace FokusApp.Services
                     _player.Stop();
                 }
             }
-
-            if (updated) Save();
         }
 
         private void PlaySound(string soundPath)
@@ -96,15 +88,18 @@ namespace FokusApp.Services
 
         public void AddAlarm(string time, string label)
         {
-            Alarms.Add(new CustomAlarmItem
+            var item = new CustomAlarmItem
             {
-                Time = time,
+                Id = Guid.NewGuid().ToString("N"),
+                Time = time.Trim(),
                 Label = string.IsNullOrWhiteSpace(label) ? "Alarm" : label.Trim(),
-                IsEnabled = true
-            });
+                IsEnabled = true,
+                LastTriggeredDate = "",
+                SoundPath = ""
+            };
 
-            Alarms = Alarms.OrderBy(a => a.Time).ToList();
-            Save();
+            InsertAlarmToDb(item);
+            LoadFromDb();
             AlarmsChanged?.Invoke();
         }
 
@@ -113,8 +108,8 @@ namespace FokusApp.Services
             var item = Alarms.FirstOrDefault(a => a.Id == id);
             if (item == null) return;
 
-            item.SoundPath = soundPath;
-            Save();
+            item.SoundPath = soundPath ?? "";
+            UpdateAlarmInDb(item);
             AlarmsChanged?.Invoke();
         }
 
@@ -125,23 +120,50 @@ namespace FokusApp.Services
 
             item.IsEnabled = isEnabled;
             if (isEnabled) item.LastTriggeredDate = "";
-            Save();
+            UpdateAlarmInDb(item);
         }
 
         public void DeleteAlarm(string id)
         {
+            DeleteAlarmFromDb(id);
             Alarms.RemoveAll(a => a.Id == id);
-            Save();
             AlarmsChanged?.Invoke();
         }
 
-        private void Load()
+        private void LoadFromDb()
         {
             try
             {
-                if (!File.Exists(_filePath)) return;
-                string json = File.ReadAllText(_filePath);
-                Alarms = JsonSerializer.Deserialize<List<CustomAlarmItem>>(json) ?? new();
+                var list = new List<CustomAlarmItem>();
+
+                using var conn = new SqlConnection(ConnStr);
+                conn.Open();
+
+                using var cmd = new SqlCommand("dbo.usp_CustomAlarms_GetAll", conn)
+                {
+                    CommandType = CommandType.StoredProcedure
+                };
+
+                using var reader = cmd.ExecuteReader();
+                while (reader.Read())
+                {
+                    list.Add(new CustomAlarmItem
+                    {
+                        Id = reader.GetString(reader.GetOrdinal("alarm_key")),
+                        Time = reader.GetString(reader.GetOrdinal("alarm_time")),
+                        Label = reader.GetString(reader.GetOrdinal("label")),
+                        IsEnabled = reader.GetBoolean(reader.GetOrdinal("is_enabled")),
+                        SoundPath = reader.IsDBNull(reader.GetOrdinal("sound_path"))
+                            ? ""
+                            : reader.GetString(reader.GetOrdinal("sound_path")),
+                        LastTriggeredDate = reader.IsDBNull(reader.GetOrdinal("last_triggered_date"))
+                            ? ""
+                            : reader.GetString(reader.GetOrdinal("last_triggered_date"))
+                    });
+                }
+
+                // SP sudah mengurutkan ASC berdasarkan alarm_time, tapi kita pastikan tetap rapi
+                Alarms = list.OrderBy(a => a.Time).ToList();
             }
             catch
             {
@@ -149,14 +171,58 @@ namespace FokusApp.Services
             }
         }
 
-        private void Save()
+        private static void InsertAlarmToDb(CustomAlarmItem item)
         {
-            try
+            using var conn = new SqlConnection(ConnStr);
+            conn.Open();
+
+            using var cmd = new SqlCommand("dbo.usp_CustomAlarms_Insert", conn)
             {
-                string json = JsonSerializer.Serialize(Alarms, new JsonSerializerOptions { WriteIndented = true });
-                File.WriteAllText(_filePath, json);
-            }
-            catch { }
+                CommandType = CommandType.StoredProcedure
+            };
+
+            cmd.Parameters.Add("@AlarmKey", SqlDbType.NVarChar, 64).Value = item.Id;
+            cmd.Parameters.Add("@AlarmTime", SqlDbType.NVarChar, 10).Value = item.Time;
+            cmd.Parameters.Add("@Label", SqlDbType.NVarChar, 100).Value = item.Label;
+            cmd.Parameters.Add("@IsEnabled", SqlDbType.Bit).Value = item.IsEnabled;
+            cmd.Parameters.Add("@SoundPath", SqlDbType.NVarChar, 500).Value = item.SoundPath ?? "";
+
+            cmd.ExecuteNonQuery();
+        }
+
+        private static void UpdateAlarmInDb(CustomAlarmItem item)
+        {
+            using var conn = new SqlConnection(ConnStr);
+            conn.Open();
+
+            using var cmd = new SqlCommand("dbo.usp_CustomAlarms_Update", conn)
+            {
+                CommandType = CommandType.StoredProcedure
+            };
+
+            cmd.Parameters.Add("@AlarmKey", SqlDbType.NVarChar, 64).Value = item.Id;
+            cmd.Parameters.Add("@AlarmTime", SqlDbType.NVarChar, 10).Value = item.Time;
+            cmd.Parameters.Add("@Label", SqlDbType.NVarChar, 100).Value = item.Label;
+            cmd.Parameters.Add("@IsEnabled", SqlDbType.Bit).Value = item.IsEnabled;
+            cmd.Parameters.Add("@SoundPath", SqlDbType.NVarChar, 500).Value = item.SoundPath ?? "";
+            cmd.Parameters.Add("@LastTriggeredDate", SqlDbType.NVarChar, 20).Value = item.LastTriggeredDate ?? "";
+
+            cmd.ExecuteNonQuery();
+        }
+
+        private static void DeleteAlarmFromDb(string id)
+        {
+            using var conn = new SqlConnection(ConnStr);
+            conn.Open();
+
+            using var cmd = new SqlCommand("dbo.usp_CustomAlarms_Delete", conn)
+            {
+                CommandType = CommandType.StoredProcedure
+            };
+
+            cmd.Parameters.Add("@AlarmKey", SqlDbType.NVarChar, 64).Value = id;
+
+            cmd.ExecuteNonQuery();
         }
     }
 }
