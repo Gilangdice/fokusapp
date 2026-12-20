@@ -9,6 +9,9 @@ namespace FokusApp.Services
     {
         private static string ConnectionString => Database.ConnectionString;
 
+        private static int CurrentUserId =>
+            UserSession.IsAuthenticated ? UserSession.CurrentUserId : 1;
+
         // CREATE / UPSERT -> dbo.usp_AppSettings_Upsert
         public static void Add(string name, string value)
         {
@@ -20,6 +23,7 @@ namespace FokusApp.Services
                 CommandType = CommandType.StoredProcedure
             };
 
+            cmd.Parameters.Add("@UserId", SqlDbType.Int).Value = CurrentUserId;
             cmd.Parameters.Add("@SettingName", SqlDbType.NVarChar, 100).Value = name.Trim();
             cmd.Parameters.Add("@SettingValue", SqlDbType.NVarChar, 500).Value = value.Trim();
 
@@ -38,6 +42,8 @@ namespace FokusApp.Services
             {
                 CommandType = CommandType.StoredProcedure
             };
+
+            cmd.Parameters.Add("@UserId", SqlDbType.Int).Value = CurrentUserId;
 
             using var reader = cmd.ExecuteReader();
 
@@ -67,6 +73,7 @@ namespace FokusApp.Services
                 CommandType = CommandType.StoredProcedure
             };
 
+            cmd.Parameters.Add("@UserId", SqlDbType.Int).Value = CurrentUserId;
             cmd.Parameters.Add("@SettingName", SqlDbType.NVarChar, 100).Value = name.Trim();
 
             using var reader = cmd.ExecuteReader();
@@ -85,18 +92,7 @@ namespace FokusApp.Services
         // UPDATE (3 argumen: cocok dengan SettingsView.xaml.cs) -> dbo.usp_AppSettings_Upsert
         public static void Update(int id, string name, string value)
         {
-            using var conn = new SqlConnection(ConnectionString);
-            conn.Open();
-
-            using var cmd = new SqlCommand("dbo.usp_AppSettings_Upsert", conn)
-            {
-                CommandType = CommandType.StoredProcedure
-            };
-
-            cmd.Parameters.Add("@SettingName", SqlDbType.NVarChar, 100).Value = name.Trim();
-            cmd.Parameters.Add("@SettingValue", SqlDbType.NVarChar, 500).Value = value.Trim();
-
-            cmd.ExecuteNonQuery();
+            Add(name, value);
         }
 
         // UPDATE (2 argumen) -> dbo.usp_AppSettings_Upsert
@@ -118,6 +114,8 @@ namespace FokusApp.Services
                 {
                     CommandType = CommandType.StoredProcedure
                 };
+
+                getCmd.Parameters.Add("@UserId", SqlDbType.Int).Value = CurrentUserId;
 
                 using var reader = getCmd.ExecuteReader();
                 while (reader.Read())
@@ -147,6 +145,7 @@ namespace FokusApp.Services
                 CommandType = CommandType.StoredProcedure
             };
 
+            cmd.Parameters.Add("@UserId", SqlDbType.Int).Value = CurrentUserId;
             cmd.Parameters.Add("@SettingName", SqlDbType.NVarChar, 100).Value = name.Trim();
 
             cmd.ExecuteNonQuery();

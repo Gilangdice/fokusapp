@@ -24,5 +24,11 @@
 		<Resource Include="Assets\logo.ico" />
 		<Resource Include="Assets\logo.png" />
 	</ItemGroup>
+	
+	<ItemGroup>
+		<Content Include="Assets\Panduan_FokusApp.pdf">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		 </Content>
+	</ItemGroup>
 
 </Project>

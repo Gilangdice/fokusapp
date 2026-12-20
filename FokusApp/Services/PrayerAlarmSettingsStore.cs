@@ -1,4 +1,3 @@
-
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -8,23 +7,29 @@ namespace FokusApp.Services
 {
     public static class PrayerAlarmSettingsStore
     {
-        private static readonly string FolderPath =
+        private static readonly string RootFolderPath =
             Path.Combine(
                 Environment.GetFolderPath(
                     Environment.SpecialFolder.LocalApplicationData),
-                "FokusApp");
+                "FokusApp",
+                "users");
 
-        private static readonly string FilePath =
-            Path.Combine(FolderPath, "prayer-alarm-settings.json");
+        private static string GetFilePath()
+        {
+            int userId = UserSession.IsAuthenticated ? UserSession.CurrentUserId : 1;
+            string userFolder = Path.Combine(RootFolderPath, $"user_{userId}");
+            return Path.Combine(userFolder, "prayer-alarm-settings.json");
+        }
 
         public static Dictionary<string, bool> Load()
         {
             try
             {
-                if (!File.Exists(FilePath))
+                string filePath = GetFilePath();
+                if (!File.Exists(filePath))
                     return CreateDefaultSettings();
 
-                string json = File.ReadAllText(FilePath);
+                string json = File.ReadAllText(filePath);
 
                 return JsonSerializer.Deserialize<Dictionary<string, bool>>(json)
                        ?? CreateDefaultSettings();
@@ -37,7 +42,10 @@ namespace FokusApp.Services
 
         public static void Save(Dictionary<string, bool> settings)
         {
-            Directory.CreateDirectory(FolderPath);
+            string filePath = GetFilePath();
+            string? dir = Path.GetDirectoryName(filePath);
+            if (!string.IsNullOrEmpty(dir))
+                Directory.CreateDirectory(dir);
 
             string json = JsonSerializer.Serialize(
                 settings,
@@ -46,7 +54,7 @@ namespace FokusApp.Services
                     WriteIndented = true
                 });
 
-            File.WriteAllText(FilePath, json);
+            File.WriteAllText(filePath, json);
         }
 
         private static Dictionary<string, bool> CreateDefaultSettings()

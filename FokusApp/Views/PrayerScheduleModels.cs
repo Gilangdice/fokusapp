@@ -1,4 +1,3 @@
-
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -72,54 +71,72 @@ namespace FokusApp.Views
         public string Isha { get; set; } = "--:--";
     }
 
-    public class ApiResponse<T>
+    public class WilayahItem
     {
-        [JsonPropertyName("status")]
-        public string Status { get; set; } = string.Empty;
+        public string Code { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+    }
+
+    public class EquranListResponse
+    {
+        [JsonPropertyName("code")]
+        public int Code { get; set; }
 
         [JsonPropertyName("message")]
         public string Message { get; set; } = string.Empty;
 
         [JsonPropertyName("data")]
-        public List<T> Data { get; set; } = new List<T>();
+        public List<string> Data { get; set; } = new List<string>();
     }
 
-    public class WilayahItem
+    public class EquranScheduleResponse
     {
         [JsonPropertyName("code")]
-        public string Code { get; set; } = string.Empty;
+        public int Code { get; set; }
 
-        [JsonPropertyName("name")]
-        public string Name { get; set; } = string.Empty;
-    }
+        [JsonPropertyName("message")]
+        public string Message { get; set; } = string.Empty;
 
-    public class AlAdhanResponse
-    {
         [JsonPropertyName("data")]
-        public AlAdhanData? Data { get; set; }
+        public EquranScheduleData? Data { get; set; }
     }
 
-    public class AlAdhanData
+    public class EquranScheduleData
     {
-        [JsonPropertyName("timings")]
-        public PrayerTimings? Timings { get; set; }
+        [JsonPropertyName("provinsi")]
+        public string Provinsi { get; set; } = string.Empty;
+
+        [JsonPropertyName("kabkota")]
+        public string KabKota { get; set; } = string.Empty;
+
+        [JsonPropertyName("bulan")]
+        public int Bulan { get; set; }
+
+        [JsonPropertyName("tahun")]
+        public int Tahun { get; set; }
+
+        [JsonPropertyName("jadwal")]
+        public List<EquranDailyJadwal> Jadwal { get; set; } = new List<EquranDailyJadwal>();
     }
 
-    public class PrayerTimings
+    public class EquranDailyJadwal
     {
-        [JsonPropertyName("Fajr")]
-        public string Fajr { get; set; } = string.Empty;
+        [JsonPropertyName("tanggal")]
+        public int Tanggal { get; set; }
 
-        [JsonPropertyName("Dhuhr")]
-        public string Dhuhr { get; set; } = string.Empty;
+        [JsonPropertyName("subuh")]
+        public string Subuh { get; set; } = string.Empty;
 
-        [JsonPropertyName("Asr")]
-        public string Asr { get; set; } = string.Empty;
+        [JsonPropertyName("dzuhur")]
+        public string Dzuhur { get; set; } = string.Empty;
 
-        [JsonPropertyName("Maghrib")]
+        [JsonPropertyName("ashar")]
+        public string Ashar { get; set; } = string.Empty;
+
+        [JsonPropertyName("maghrib")]
         public string Maghrib { get; set; } = string.Empty;
 
-        [JsonPropertyName("Isha")]
-        public string Isha { get; set; } = string.Empty;
+        [JsonPropertyName("isya")]
+        public string Isya { get; set; } = string.Empty;
     }
 }

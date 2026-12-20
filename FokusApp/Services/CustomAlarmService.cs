@@ -27,6 +27,9 @@ namespace FokusApp.Services
 
         private static string ConnStr => Database.ConnectionString;
 
+        private static int CurrentUserId =>
+            UserSession.IsAuthenticated ? UserSession.CurrentUserId : 1;
+
         private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
         private readonly MediaPlayer _player = new();
 
@@ -37,8 +40,20 @@ namespace FokusApp.Services
         {
             LoadFromDb();
 
+            UserSession.SessionChanged += OnSessionChanged;
+
             _timer.Tick += Timer_Tick;
             _timer.Start();
+        }
+
+        private void OnSessionChanged()
+        {
+            Application.Current?.Dispatcher.Invoke(() =>
+            {
+                _player.Stop();
+                LoadFromDb();
+                AlarmsChanged?.Invoke();
+            });
         }
 
         private void Timer_Tick(object? sender, EventArgs e)
@@ -52,7 +67,7 @@ namespace FokusApp.Services
                 if (alarm.Time == currentTime && alarm.LastTriggeredDate != today)
                 {
                     alarm.LastTriggeredDate = today;
-                    try { UpdateAlarmInDb(alarm); } catch { }
+                    try { UpdateAlarmInDb(alarm, CurrentUserId); } catch { }
 
                     PlaySound(alarm.SoundPath);
 
@@ -88,6 +103,8 @@ namespace FokusApp.Services
 
         public void AddAlarm(string time, string label)
         {
+            int userId = CurrentUserId;
+
             var item = new CustomAlarmItem
             {
                 Id = Guid.NewGuid().ToString("N"),
@@ -98,7 +115,7 @@ namespace FokusApp.Services
                 SoundPath = ""
             };
 
-            InsertAlarmToDb(item);
+            InsertAlarmToDb(item, userId);
             LoadFromDb();
             AlarmsChanged?.Invoke();
         }
@@ -109,7 +126,7 @@ namespace FokusApp.Services
             if (item == null) return;
 
             item.SoundPath = soundPath ?? "";
-            UpdateAlarmInDb(item);
+            UpdateAlarmInDb(item, CurrentUserId);
             AlarmsChanged?.Invoke();
         }
 
@@ -120,12 +137,12 @@ namespace FokusApp.Services
 
             item.IsEnabled = isEnabled;
             if (isEnabled) item.LastTriggeredDate = "";
-            UpdateAlarmInDb(item);
+            UpdateAlarmInDb(item, CurrentUserId);
         }
 
         public void DeleteAlarm(string id)
         {
-            DeleteAlarmFromDb(id);
+            DeleteAlarmFromDb(id, CurrentUserId);
             Alarms.RemoveAll(a => a.Id == id);
             AlarmsChanged?.Invoke();
         }
@@ -143,6 +160,8 @@ namespace FokusApp.Services
                 {
                     CommandType = CommandType.StoredProcedure
                 };
+
+                cmd.Parameters.Add("@UserId", SqlDbType.Int).Value = CurrentUserId;
 
                 using var reader = cmd.ExecuteReader();
                 while (reader.Read())
@@ -162,7 +181,6 @@ namespace FokusApp.Services
                     });
                 }
 
-                // SP sudah mengurutkan ASC berdasarkan alarm_time, tapi kita pastikan tetap rapi
                 Alarms = list.OrderBy(a => a.Time).ToList();
             }
             catch
@@ -171,7 +189,7 @@ namespace FokusApp.Services
             }
         }
 
-        private static void InsertAlarmToDb(CustomAlarmItem item)
+        private static void InsertAlarmToDb(CustomAlarmItem item, int userId)
         {
             using var conn = new SqlConnection(ConnStr);
             conn.Open();
@@ -181,6 +199,7 @@ namespace FokusApp.Services
                 CommandType = CommandType.StoredProcedure
             };
 
+            cmd.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
             cmd.Parameters.Add("@AlarmKey", SqlDbType.NVarChar, 64).Value = item.Id;
             cmd.Parameters.Add("@AlarmTime", SqlDbType.NVarChar, 10).Value = item.Time;
             cmd.Parameters.Add("@Label", SqlDbType.NVarChar, 100).Value = item.Label;
@@ -190,7 +209,7 @@ namespace FokusApp.Services
             cmd.ExecuteNonQuery();
         }
 
-        private static void UpdateAlarmInDb(CustomAlarmItem item)
+        private static void UpdateAlarmInDb(CustomAlarmItem item, int userId)
         {
             using var conn = new SqlConnection(ConnStr);
             conn.Open();
@@ -200,6 +219,7 @@ namespace FokusApp.Services
                 CommandType = CommandType.StoredProcedure
             };
 
+            cmd.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
             cmd.Parameters.Add("@AlarmKey", SqlDbType.NVarChar, 64).Value = item.Id;
             cmd.Parameters.Add("@AlarmTime", SqlDbType.NVarChar, 10).Value = item.Time;
             cmd.Parameters.Add("@Label", SqlDbType.NVarChar, 100).Value = item.Label;
@@ -210,7 +230,7 @@ namespace FokusApp.Services
             cmd.ExecuteNonQuery();
         }
 
-        private static void DeleteAlarmFromDb(string id)
+        private static void DeleteAlarmFromDb(string id, int userId)
         {
             using var conn = new SqlConnection(ConnStr);
             conn.Open();
@@ -220,6 +240,7 @@ namespace FokusApp.Services
                 CommandType = CommandType.StoredProcedure
             };
 
+            cmd.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
             cmd.Parameters.Add("@AlarmKey", SqlDbType.NVarChar, 64).Value = id;
 
             cmd.ExecuteNonQuery();

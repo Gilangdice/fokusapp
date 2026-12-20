@@ -175,7 +175,14 @@
 
                     <TextBlock Text="Dibangun dengan WPF (.NET) dan SQL Server LocalDB"
                                Foreground="{DynamicResource MutedBrush}"
-                               Margin="0,4,0,0"/>
+                               Margin="0,4,0,14"/>
+
+                    <Button Content="Buka Panduan (PDF)"
+                            Style="{StaticResource NeuButton}"
+                            Width="180"
+                            Height="40"
+                            HorizontalAlignment="Left"
+                            Click="OpenGuide_Click"/>
                 </StackPanel>
             </ContentControl>
 

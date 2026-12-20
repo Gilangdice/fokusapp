@@ -64,7 +64,8 @@ namespace FokusApp.Services
                         IF OBJECT_ID('dbo.app_settings', 'U') IS NULL
                         CREATE TABLE dbo.app_settings (
                             id INT IDENTITY(1,1) PRIMARY KEY,
-                            setting_name NVARCHAR(100) NOT NULL UNIQUE,
+                            user_id INT NOT NULL DEFAULT 1,
+                            setting_name NVARCHAR(100) NOT NULL,
                             setting_value NVARCHAR(500) NOT NULL,
                             updated_at DATETIME2 NOT NULL DEFAULT SYSDATETIME()
                         );
@@ -72,7 +73,8 @@ namespace FokusApp.Services
                         IF OBJECT_ID('dbo.custom_alarms', 'U') IS NULL
                         CREATE TABLE dbo.custom_alarms (
                             id INT IDENTITY(1,1) PRIMARY KEY,
-                            alarm_key NVARCHAR(64) NOT NULL UNIQUE,
+                            user_id INT NOT NULL DEFAULT 1,
+                            alarm_key NVARCHAR(64) NOT NULL,
                             alarm_time NVARCHAR(10) NOT NULL,
                             label NVARCHAR(100) NOT NULL,
                             is_enabled BIT NOT NULL DEFAULT 1,
@@ -82,6 +84,9 @@ namespace FokusApp.Services
                         );";
                     cmd.ExecuteNonQuery();
                 }
+
+                // Migrasi aman untuk database lama yang belum punya user_id / composite unique
+                EnsureUserIsolationSchema(conn);
 
                 // Pastikan semua Stored Procedure otomatis dibuat jika belum ada
                 EnsureStoredProcedures(conn);
@@ -95,6 +100,48 @@ namespace FokusApp.Services
 
             if (count == 0)
                 Register("admin", "admin@fokus.local", "admin123", "Administrator");
+        }
+
+        private static void EnsureUserIsolationSchema(SqlConnection conn)
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = @"
+                IF COL_LENGTH('dbo.app_settings', 'user_id') IS NULL
+                    ALTER TABLE dbo.app_settings ADD user_id INT NOT NULL CONSTRAINT DF_app_settings_user_id DEFAULT 1;
+
+                IF COL_LENGTH('dbo.custom_alarms', 'user_id') IS NULL
+                    ALTER TABLE dbo.custom_alarms ADD user_id INT NOT NULL CONSTRAINT DF_custom_alarms_user_id DEFAULT 1;
+
+                DECLARE @uqSettings NVARCHAR(128);
+                SELECT TOP 1 @uqSettings = kc.name
+                FROM sys.key_constraints kc
+                JOIN sys.index_columns ic ON kc.parent_object_id = ic.object_id AND kc.unique_index_id = ic.index_id
+                JOIN sys.columns c ON ic.object_id = c.object_id AND ic.column_id = c.column_id
+                WHERE kc.parent_object_id = OBJECT_ID('dbo.app_settings')
+                  AND kc.type = 'UQ'
+                  AND c.name = 'setting_name';
+
+                IF @uqSettings IS NOT NULL
+                    EXEC('ALTER TABLE dbo.app_settings DROP CONSTRAINT [' + @uqSettings + ']');
+
+                DECLARE @uqAlarms NVARCHAR(128);
+                SELECT TOP 1 @uqAlarms = kc.name
+                FROM sys.key_constraints kc
+                JOIN sys.index_columns ic ON kc.parent_object_id = ic.object_id AND kc.unique_index_id = ic.index_id
+                JOIN sys.columns c ON ic.object_id = c.object_id AND ic.column_id = c.column_id
+                WHERE kc.parent_object_id = OBJECT_ID('dbo.custom_alarms')
+                  AND kc.type = 'UQ'
+                  AND c.name = 'alarm_key';
+
+                IF @uqAlarms IS NOT NULL
+                    EXEC('ALTER TABLE dbo.custom_alarms DROP CONSTRAINT [' + @uqAlarms + ']');
+
+                IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UQ_app_settings_user_name' AND object_id = OBJECT_ID('dbo.app_settings'))
+                    CREATE UNIQUE INDEX UQ_app_settings_user_name ON dbo.app_settings(user_id, setting_name);
+
+                IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UQ_custom_alarms_user_key' AND object_id = OBJECT_ID('dbo.custom_alarms'))
+                    CREATE UNIQUE INDEX UQ_custom_alarms_user_key ON dbo.custom_alarms(user_id, alarm_key);";
+            cmd.ExecuteNonQuery();
         }
 
         private static void EnsureStoredProcedures(SqlConnection conn)
@@ -147,63 +194,71 @@ namespace FokusApp.Services
                 END",
 
                 @"CREATE OR ALTER PROCEDURE dbo.usp_AppSettings_Upsert
+                    @UserId INT,
                     @SettingName NVARCHAR(100),
                     @SettingValue NVARCHAR(500)
                 AS
                 BEGIN
                     SET NOCOUNT ON;
-                    IF EXISTS (SELECT 1 FROM dbo.app_settings WHERE setting_name = @SettingName)
+                    IF EXISTS (SELECT 1 FROM dbo.app_settings WHERE user_id = @UserId AND setting_name = @SettingName)
                     BEGIN
                         UPDATE dbo.app_settings
                         SET setting_value = @SettingValue,
                             updated_at = SYSDATETIME()
-                        WHERE setting_name = @SettingName;
+                        WHERE user_id = @UserId AND setting_name = @SettingName;
                     END
                     ELSE
                     BEGIN
-                        INSERT INTO dbo.app_settings (setting_name, setting_value, updated_at)
-                        VALUES (@SettingName, @SettingValue, SYSDATETIME());
+                        INSERT INTO dbo.app_settings (user_id, setting_name, setting_value, updated_at)
+                        VALUES (@UserId, @SettingName, @SettingValue, SYSDATETIME());
                     END
                 END",
 
                 @"CREATE OR ALTER PROCEDURE dbo.usp_AppSettings_GetAll
+                    @UserId INT
                 AS
                 BEGIN
                     SET NOCOUNT ON;
                     SELECT id, setting_name, setting_value, updated_at
                     FROM dbo.app_settings
+                    WHERE user_id = @UserId
                     ORDER BY setting_name ASC;
                 END",
 
                 @"CREATE OR ALTER PROCEDURE dbo.usp_AppSettings_GetByName
+                    @UserId INT,
                     @SettingName NVARCHAR(100)
                 AS
                 BEGIN
                     SET NOCOUNT ON;
                     SELECT id, setting_name, setting_value, updated_at
                     FROM dbo.app_settings
-                    WHERE setting_name = @SettingName;
+                    WHERE user_id = @UserId AND setting_name = @SettingName;
                 END",
 
                 @"CREATE OR ALTER PROCEDURE dbo.usp_AppSettings_Delete
+                    @UserId INT,
                     @SettingName NVARCHAR(100)
                 AS
                 BEGIN
                     SET NOCOUNT ON;
                     DELETE FROM dbo.app_settings
-                    WHERE setting_name = @SettingName;
+                    WHERE user_id = @UserId AND setting_name = @SettingName;
                 END",
 
                 @"CREATE OR ALTER PROCEDURE dbo.usp_CustomAlarms_GetAll
+                    @UserId INT
                 AS
                 BEGIN
                     SET NOCOUNT ON;
                     SELECT alarm_key, alarm_time, label, is_enabled, sound_path, last_triggered_date
                     FROM dbo.custom_alarms
+                    WHERE user_id = @UserId
                     ORDER BY alarm_time ASC;
                 END",
 
                 @"CREATE OR ALTER PROCEDURE dbo.usp_CustomAlarms_Insert
+                    @UserId INT,
                     @AlarmKey NVARCHAR(64),
                     @AlarmTime NVARCHAR(10),
                     @Label NVARCHAR(100),
@@ -212,11 +267,12 @@ namespace FokusApp.Services
                 AS
                 BEGIN
                     SET NOCOUNT ON;
-                    INSERT INTO dbo.custom_alarms (alarm_key, alarm_time, label, is_enabled, sound_path)
-                    VALUES (@AlarmKey, @AlarmTime, @Label, @IsEnabled, ISNULL(@SoundPath, ''));
+                    INSERT INTO dbo.custom_alarms (user_id, alarm_key, alarm_time, label, is_enabled, sound_path)
+                    VALUES (@UserId, @AlarmKey, @AlarmTime, @Label, @IsEnabled, ISNULL(@SoundPath, ''));
                 END",
 
                 @"CREATE OR ALTER PROCEDURE dbo.usp_CustomAlarms_Update
+                    @UserId INT,
                     @AlarmKey NVARCHAR(64),
                     @AlarmTime NVARCHAR(10),
                     @Label NVARCHAR(100),
@@ -232,16 +288,17 @@ namespace FokusApp.Services
                         is_enabled = @IsEnabled,
                         sound_path = ISNULL(@SoundPath, ''),
                         last_triggered_date = ISNULL(@LastTriggeredDate, '')
-                    WHERE alarm_key = @AlarmKey;
+                    WHERE user_id = @UserId AND alarm_key = @AlarmKey;
                 END",
 
                 @"CREATE OR ALTER PROCEDURE dbo.usp_CustomAlarms_Delete
+                    @UserId INT,
                     @AlarmKey NVARCHAR(64)
                 AS
                 BEGIN
                     SET NOCOUNT ON;
                     DELETE FROM dbo.custom_alarms
-                    WHERE alarm_key = @AlarmKey;
+                    WHERE user_id = @UserId AND alarm_key = @AlarmKey;
                 END"
             };
 

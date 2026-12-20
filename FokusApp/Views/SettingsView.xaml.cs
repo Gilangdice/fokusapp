@@ -1,5 +1,6 @@
-﻿
-using System;
+﻿using System;
+using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using FokusApp.Models;
@@ -54,6 +55,54 @@ namespace FokusApp.Views
         {
             ThemeService.SetTheme("Dark");
             ThemeStatus.Text = "Tema aktif: Dark Mode";
+        }
+
+        // BUKA PANDUAN PDF
+        private void OpenGuide_Click(object sender, RoutedEventArgs e)
+        {
+            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            string[] candidates =
+            {
+                Path.Combine(baseDir, "Assets", "Panduan_FokusApp.pdf"),
+                Path.Combine(baseDir, "Panduan_FokusApp.pdf")
+            };
+
+            string? guidePath = null;
+            foreach (string path in candidates)
+            {
+                if (File.Exists(path))
+                {
+                    guidePath = path;
+                    break;
+                }
+            }
+
+            if (guidePath == null)
+            {
+                MessageBox.Show(
+                    "File Panduan_FokusApp.pdf tidak ditemukan di folder Assets aplikasi.",
+                    "Panduan FokusApp",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
+            try
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = guidePath,
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Gagal membuka panduan PDF: " + ex.Message,
+                    "FokusApp - Panduan",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
         }
 
         // CREATE

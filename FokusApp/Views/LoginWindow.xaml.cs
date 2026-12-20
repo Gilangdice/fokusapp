@@ -84,9 +84,11 @@ namespace FokusApp.Views
             }
         }
 
-        // MainWindow masih menerima teks nama, jadi kita kirim DisplayName
+        // Simpan sesi user aktif dulu, lalu buka MainWindow
         private void OpenMain(User user)
         {
+            UserSession.SetUser(user);
+
             var main = new MainWindow(user.DisplayName);
             Application.Current.MainWindow = main;
             main.Show();

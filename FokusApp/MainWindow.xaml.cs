@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using FokusApp.Services;
 using FokusApp.Views;
 
 namespace FokusApp
@@ -49,6 +50,8 @@ namespace FokusApp
             var jawab = MessageBox.Show("Yakin ingin keluar dari akun?", "Keluar",
                                         MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (jawab != MessageBoxResult.Yes) return;
+
+            UserSession.Clear();
 
             var login = new LoginWindow();
             Application.Current.MainWindow = login;
