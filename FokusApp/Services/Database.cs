@@ -1,5 +1,8 @@
 ﻿using System;
 using System.Data;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
 using FokusApp.Models;
 using Microsoft.Data.SqlClient;
 
@@ -25,9 +28,12 @@ namespace FokusApp.Services
 
         public static void Init()
         {
+            bool localDbReady = EnsureLocalDbInstanceReady();
+
             string masterConn = new SqlConnectionStringBuilder(ConnStr)
             {
-                InitialCatalog = "master"
+                InitialCatalog = "master",
+                ConnectTimeout = localDbReady ? 30 : 10
             }.ConnectionString;
 
             using (var conn = new SqlConnection(masterConn))
@@ -100,6 +106,111 @@ namespace FokusApp.Services
 
             if (count == 0)
                 Register("admin", "admin@fokus.local", "admin123", "Administrator");
+        }
+
+        private static bool EnsureLocalDbInstanceReady()
+        {
+            string? exePath = FindSqlLocalDbExecutable();
+            if (string.IsNullOrEmpty(exePath))
+                return false;
+
+            if (RunLocalDbCommand(exePath, "info MSSQLLocalDB", 10_000) != 0)
+            {
+                RunLocalDbCommand(exePath, "create MSSQLLocalDB", 30_000);
+            }
+
+            return RunLocalDbCommand(exePath, "start MSSQLLocalDB", 30_000) == 0;
+        }
+
+        private static string? FindSqlLocalDbExecutable()
+        {
+            string[] roots =
+            {
+                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)
+            };
+
+            foreach (string root in roots)
+            {
+                if (string.IsNullOrWhiteSpace(root))
+                    continue;
+
+                string sqlRoot = Path.Combine(root, "Microsoft SQL Server");
+                if (!Directory.Exists(sqlRoot))
+                    continue;
+
+                try
+                {
+                    var candidates = Directory
+                        .GetDirectories(sqlRoot)
+                        .Select(dir => new
+                        {
+                            Folder = Path.GetFileName(dir),
+                            Exe = Path.Combine(dir, "Tools", "Binn", "SqlLocalDB.exe")
+                        })
+                        .Where(x => File.Exists(x.Exe))
+                        .OrderByDescending(x => int.TryParse(x.Folder, out int v) ? v : -1)
+                        .ThenByDescending(x => x.Folder, StringComparer.OrdinalIgnoreCase);
+
+                    var match = candidates.FirstOrDefault();
+                    if (match != null)
+                        return match.Exe;
+                }
+                catch
+                {
+                    // Abaikan error akses direktori dan lanjutkan ke fallback
+                }
+            }
+
+            string? pathEnv = Environment.GetEnvironmentVariable("PATH");
+            if (!string.IsNullOrWhiteSpace(pathEnv))
+            {
+                foreach (string dir in pathEnv.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    try
+                    {
+                        string candidate = Path.Combine(dir.Trim(), "SqlLocalDB.exe");
+                        if (File.Exists(candidate))
+                            return candidate;
+                    }
+                    catch
+                    {
+                        // Abaikan path tidak valid
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        private static int RunLocalDbCommand(string exePath, string arguments, int timeoutMs)
+        {
+            try
+            {
+                using var proc = Process.Start(new ProcessStartInfo
+                {
+                    FileName = exePath,
+                    Arguments = arguments,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    WindowStyle = ProcessWindowStyle.Hidden
+                });
+
+                if (proc == null)
+                    return -1;
+
+                if (!proc.WaitForExit(timeoutMs))
+                {
+                    try { proc.Kill(entireProcessTree: true); } catch { }
+                    return -1;
+                }
+
+                return proc.ExitCode;
+            }
+            catch
+            {
+                return -1;
+            }
         }
 
         private static void EnsureUserIsolationSchema(SqlConnection conn)

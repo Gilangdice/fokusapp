@@ -24,8 +24,7 @@ UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2/normal
 SolidCompression=no
 WizardStyle=modern
-PrivilegesRequired=lowest
-PrivilegesRequiredOverridesAllowed=dialog
+PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 
@@ -36,26 +35,30 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
-[Files]
-Source: "C:\Users\Rihamam\source\repos\fokusapp\FokusApp\bin\Release\net8.0-windows\win-x64\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-; Jika ingin membundel SQL Server Express LocalDB, letakkan SqlLocalDB.msi di folder Prerequisites\ lalu uncomment 2 baris di bawah:
-; Source: "Prerequisites\SqlLocalDB.msi"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: NeedsLocalDB
+Source: "bin\Release\net8.0-windows\win-x64\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "Prerequisites\SqlLocalDB.msi"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: NeedsLocalDB
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
-; Uncomment baris berikut jika membundel Prerequisites\SqlLocalDB.msi:
-; Filename: "msiexec.exe"; Parameters: "/i ""{tmp}\SqlLocalDB.msi"" /qn IACCEPTSQLLOCALDBLICENSETERMS=YES"; StatusMsg: "Memasang SQL Server Express LocalDB..."; Flags: waituntilterminated; Check: NeedsLocalDB
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+Filename: "msiexec.exe"; Parameters: "/i ""{tmp}\SqlLocalDB.msi"" /qn /norestart IACCEPTSQLLOCALDBLICENSETERMS=YES"; StatusMsg: "Memasang SQL Server Express LocalDB..."; Flags: waituntilterminated; Check: NeedsLocalDB
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [Code]
+function HasLocalDBVersion(RootKey: Integer): Boolean;
+var
+  Versions: TArrayOfString;
+begin
+  Result := False;
+  if RegGetSubkeyNames(RootKey, 'SOFTWARE\Microsoft\Microsoft SQL Server Local DB\Installed Versions', Versions) then
+    Result := GetArrayLength(Versions) > 0;
+end;
+
 function IsLocalDBInstalled(): Boolean;
 begin
-  Result :=
-    RegKeyExists(HKLM64, 'SOFTWARE\Microsoft\Microsoft SQL Server Local DB\Installed Versions') or
-    RegKeyExists(HKLM32, 'SOFTWARE\Microsoft\Microsoft SQL Server Local DB\Installed Versions');
+  Result := HasLocalDBVersion(HKLM64) or HasLocalDBVersion(HKLM32);
 end;
 
 function NeedsLocalDB(): Boolean;
@@ -68,9 +71,9 @@ begin
   if (CurStep = ssPostInstall) and (not IsLocalDBInstalled()) then
   begin
     MsgBox(
-      'SQL Server Express LocalDB belum terpasang di komputer ini.' + #13#10 + #13#10 +
+      'SQL Server Express LocalDB gagal terpasang atau belum terdeteksi di komputer ini.' + #13#10 + #13#10 +
       'FokusApp tetap bisa dibuka, namun fitur Login, Register, Pengaturan, dan Alarm Kustom membutuhkan SQL Server Express LocalDB.' + #13#10 +
-      'Silakan pasang Microsoft SQL Server Express LocalDB terlebih dahulu jika belum ada.',
-      mbInformation, MB_OK);
+      'Silakan restart komputer lalu coba pasang ulang installer sebagai Administrator, atau pasang Microsoft SQL Server Express LocalDB secara manual.',
+      mbError, MB_OK);
   end;
 end;
